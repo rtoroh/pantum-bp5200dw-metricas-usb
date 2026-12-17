@@ -17,7 +17,9 @@ if (!fs.existsSync(DATA_DIR)) {
 // Map: agentId -> { agentId, hostname, device, online, connectedAt, lastSeen, lastScanAt, scanning, lastError, metrics }
 const printers = new Map();
 const agentSockets = new Map(); // agentId -> WebSocket
+const scanTimers = new Map(); // agentId -> Timeout
 const uiSockets = new Set();
+const SCAN_TIMEOUT_MS = parseInt(process.env.SCAN_TIMEOUT_MS || '20000', 10);
 
 function loadState() {
   try {
@@ -69,6 +71,14 @@ function broadcastUI(payload) {
   }
 }
 
+function clearScanTimer(agentId) {
+  const t = scanTimers.get(agentId);
+  if (t) {
+    clearTimeout(t);
+    scanTimers.delete(agentId);
+  }
+}
+
 function sendScanToAgent(agentId) {
   const ws = agentSockets.get(agentId);
   const record = printers.get(agentId);
@@ -76,15 +86,29 @@ function sendScanToAgent(agentId) {
     return { ok: false, error: 'Agente desconectado' };
   }
 
+  clearScanTimer(agentId);
   record.scanning = true;
   record.lastError = null;
   broadcastUI({ type: 'state', printers: getPrintersList() });
 
+  const requestId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   ws.send(JSON.stringify({
     type: 'scan',
-    requestId: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    requestId,
     requestedAt: new Date().toISOString(),
   }));
+
+  const timer = setTimeout(() => {
+    scanTimers.delete(agentId);
+    const rec = printers.get(agentId);
+    if (rec && rec.scanning) {
+      rec.scanning = false;
+      rec.lastError = `Tiempo de espera agotado (${Math.round(SCAN_TIMEOUT_MS / 1000)}s) sin respuesta del agente`;
+      broadcastUI({ type: 'state', printers: getPrintersList() });
+      console.log(`[scan] ${agentId}: TIMEOUT`);
+    }
+  }, SCAN_TIMEOUT_MS);
+  scanTimers.set(agentId, timer);
 
   return { ok: true };
 }
@@ -232,8 +256,12 @@ function handleAgentConnection(ws) {
     }
 
     if (msg.type === 'scan_result') {
+      clearScanTimer(currentAgentId);
       record.scanning = false;
       record.lastScanAt = now;
+      if (msg.device) {
+        record.device = msg.device;
+      }
       if (msg.ok) {
         record.metrics = msg.metrics;
         record.lastError = null;
@@ -248,6 +276,7 @@ function handleAgentConnection(ws) {
 
   ws.on('close', () => {
     if (currentAgentId && agentSockets.get(currentAgentId) === ws) {
+      clearScanTimer(currentAgentId);
       agentSockets.delete(currentAgentId);
       const record = printers.get(currentAgentId);
       if (record) {

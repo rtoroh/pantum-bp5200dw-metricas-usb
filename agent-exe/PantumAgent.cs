@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace PantumAgent
 {
@@ -192,7 +193,7 @@ namespace PantumAgent
         public string serverUrl = "wss://umkt75n6060z2tku210s9r4q.sirdseaflower.com/ws/agent";
         public string token = "bgLqOo9bjk0YlxfTg1KfN10lmjVJqLz9";
         public string agentId = Environment.MachineName;
-        public string device = "USB001";
+        public string device = "AUTO";
         public string driverDir = @"C:\Windows\System32\systemmonitor\bp5200";
         public bool showTrayIcon = true;
         public int reconnectSeconds = 5;
@@ -358,12 +359,66 @@ namespace PantumAgent
             }
         }
 
+        private static readonly SemaphoreSlim SendLock = new SemaphoreSlim(1, 1);
+
+        private static string DetectPantumUsbPort(string configuredDevice)
+        {
+            if (!string.IsNullOrWhiteSpace(configuredDevice) &&
+                !string.Equals(configuredDevice, "AUTO", StringComparison.OrdinalIgnoreCase))
+            {
+                return configuredDevice;
+            }
+
+            try
+            {
+                using (RegistryKey printersKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Print\Printers"))
+                {
+                    if (printersKey != null)
+                    {
+                        foreach (string printerName in printersKey.GetSubKeyNames())
+                        {
+                            using (RegistryKey pk = printersKey.OpenSubKey(printerName))
+                            {
+                                if (pk == null) continue;
+                                string driver = Convert.ToString(pk.GetValue("Printer Driver") ?? "");
+                                string port = Convert.ToString(pk.GetValue("Port") ?? "").Trim();
+                                bool isPantum = printerName.IndexOf("Pantum", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                printerName.IndexOf("BP5200", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                driver.IndexOf("Pantum", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                driver.IndexOf("BP5200", StringComparison.OrdinalIgnoreCase) >= 0;
+                                if (isPantum && port.StartsWith("USB", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    Log("Puerto Pantum autodetectado: " + port + " (" + printerName + ")");
+                                    return port;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("Error autodetectando puerto USB: " + ex.Message);
+            }
+
+            return "USB001";
+        }
+
         private static async Task SendJsonAsync(ClientWebSocket ws, object payload, CancellationToken ct)
         {
             var js = new JavaScriptSerializer();
             string json = js.Serialize(payload);
             byte[] bytes = Encoding.UTF8.GetBytes(json);
-            await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct).ConfigureAwait(false);
+            await SendLock.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (ws.State == WebSocketState.Open)
+                    await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                SendLock.Release();
+            }
         }
 
         private static async Task RunWebSocketLoop(AgentConfig cfg, CancellationToken ct)
@@ -386,7 +441,8 @@ namespace PantumAgent
                         }
 
                         await ws.ConnectAsync(ub.Uri, ct).ConfigureAwait(false);
-                        Log("Conectado al servidor.");
+                        string resolvedDevice = DetectPantumUsbPort(cfg.device);
+                        Log("Conectado al servidor. Puerto=" + resolvedDevice);
 
                         await SendJsonAsync(ws, new Dictionary<string, object>
                         {
@@ -394,68 +450,101 @@ namespace PantumAgent
                             { "agentId", cfg.agentId },
                             { "hostname", Environment.MachineName },
                             { "user", Environment.UserName },
-                            { "device", cfg.device }
+                            { "device", resolvedDevice }
                         }, ct).ConfigureAwait(false);
 
-                        byte[] buffer = new byte[8192];
-                        while (!ct.IsCancellationRequested && ws.State == WebSocketState.Open)
+                        using (var connCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
                         {
-                            using (var ms = new MemoryStream())
+                            Task heartbeatTask = Task.Run(async () =>
                             {
-                                WebSocketReceiveResult res;
-                                do
+                                while (!connCts.Token.IsCancellationRequested && ws.State == WebSocketState.Open)
                                 {
-                                    res = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), ct).ConfigureAwait(false);
-                                    if (res.MessageType == WebSocketMessageType.Close) break;
-                                    ms.Write(buffer, 0, res.Count);
-                                } while (!res.EndOfMessage);
-
-                                if (res.MessageType == WebSocketMessageType.Close) break;
-
-                                string text = Encoding.UTF8.GetString(ms.ToArray());
-                                if (string.IsNullOrWhiteSpace(text)) continue;
-
-                                Dictionary<string, object> msg = null;
-                                try { msg = js.Deserialize<Dictionary<string, object>>(text); } catch { }
-                                if (msg == null || !msg.ContainsKey("type")) continue;
-
-                                if (string.Equals(Convert.ToString(msg["type"]), "scan", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    string reqId = msg.ContainsKey("requestId") ? Convert.ToString(msg["requestId"]) : "";
-                                    Log("Recibido scan (requestId=" + reqId + ")");
-
-                                    var reply = new Dictionary<string, object>
-                                    {
-                                        { "type", "scan_result" },
-                                        { "requestId", reqId }
-                                    };
-
                                     try
                                     {
-                                        string[] pair = PantumNative.QueryBoth(cfg.driverDir, cfg.device, cfg.timeoutMs, cfg.retries);
-                                        if (string.IsNullOrWhiteSpace(pair[0]) || string.IsNullOrWhiteSpace(pair[1]))
-                                            throw new Exception("La impresora no devolvio datos (revise que este encendida y en " + cfg.device + ").");
-
-                                        var dynObj = js.DeserializeObject(pair[0]);
-                                        var staObj = js.DeserializeObject(pair[1]);
-
-                                        reply["ok"] = true;
-                                        reply["metrics"] = new Dictionary<string, object>
+                                        await Task.Delay(25000, connCts.Token).ConfigureAwait(false);
+                                        if (ws.State == WebSocketState.Open)
                                         {
-                                            { "dynamic", dynObj },
-                                            { "static", staObj }
-                                        };
+                                            await SendJsonAsync(ws, new Dictionary<string, object>
+                                            {
+                                                { "type", "heartbeat" }
+                                            }, connCts.Token).ConfigureAwait(false);
+                                        }
                                     }
-                                    catch (Exception ex)
-                                    {
-                                        reply["ok"] = false;
-                                        reply["error"] = ex.Message;
-                                        Log("Error en scan: " + ex.Message);
-                                    }
+                                    catch { break; }
+                                }
+                            }, connCts.Token);
 
-                                    await SendJsonAsync(ws, reply, ct).ConfigureAwait(false);
+                            byte[] buffer = new byte[8192];
+                            while (!ct.IsCancellationRequested && ws.State == WebSocketState.Open)
+                            {
+                                using (var ms = new MemoryStream())
+                                {
+                                    WebSocketReceiveResult res;
+                                    do
+                                    {
+                                        res = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), ct).ConfigureAwait(false);
+                                        if (res.MessageType == WebSocketMessageType.Close) break;
+                                        ms.Write(buffer, 0, res.Count);
+                                    } while (!res.EndOfMessage);
+
+                                    if (res.MessageType == WebSocketMessageType.Close) break;
+
+                                    string text = Encoding.UTF8.GetString(ms.ToArray());
+                                    if (string.IsNullOrWhiteSpace(text)) continue;
+
+                                    Dictionary<string, object> msg = null;
+                                    try { msg = js.Deserialize<Dictionary<string, object>>(text); } catch { }
+                                    if (msg == null || !msg.ContainsKey("type")) continue;
+
+                                    if (string.Equals(Convert.ToString(msg["type"]), "scan", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        string reqId = msg.ContainsKey("requestId") ? Convert.ToString(msg["requestId"]) : "";
+                                        Log("Recibido scan (requestId=" + reqId + ")");
+
+                                        var _ = Task.Run(async () =>
+                                        {
+                                            string currentPort = DetectPantumUsbPort(cfg.device);
+                                            var reply = new Dictionary<string, object>
+                                            {
+                                                { "type", "scan_result" },
+                                                { "requestId", reqId },
+                                                { "device", currentPort }
+                                            };
+
+                                            try
+                                            {
+                                                var queryTask = Task.Run(() => PantumNative.QueryBoth(cfg.driverDir, currentPort, cfg.timeoutMs, cfg.retries));
+                                                var completed = await Task.WhenAny(queryTask, Task.Delay(15000, connCts.Token)).ConfigureAwait(false);
+                                                if (completed != queryTask)
+                                                    throw new TimeoutException("La consulta USB a " + currentPort + " excedio 15 segundos.");
+
+                                                string[] pair = await queryTask.ConfigureAwait(false);
+                                                if (string.IsNullOrWhiteSpace(pair[0]) || string.IsNullOrWhiteSpace(pair[1]))
+                                                    throw new Exception("La impresora no devolvio datos (revise que este encendida y en " + currentPort + ").");
+
+                                                var localJs = new JavaScriptSerializer();
+                                                reply["ok"] = true;
+                                                reply["metrics"] = new Dictionary<string, object>
+                                                {
+                                                    { "dynamic", localJs.DeserializeObject(pair[0]) },
+                                                    { "static", localJs.DeserializeObject(pair[1]) }
+                                                };
+                                            }
+                                            catch (Exception ex)
+                                            {
+                                                reply["ok"] = false;
+                                                reply["error"] = ex.Message;
+                                                Log("Error en scan: " + ex.Message);
+                                            }
+
+                                            try { await SendJsonAsync(ws, reply, connCts.Token).ConfigureAwait(false); }
+                                            catch { }
+                                        }, connCts.Token);
+                                    }
                                 }
                             }
+
+                            connCts.Cancel();
                         }
                     }
                     catch (OperationCanceledException)
