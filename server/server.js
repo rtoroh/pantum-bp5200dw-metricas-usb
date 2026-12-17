@@ -1,0 +1,281 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const { WebSocketServer } = require('ws');
+
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const AGENT_TOKEN = process.env.AGENT_TOKEN || '';
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const STATE_FILE = path.join(DATA_DIR, 'printers.json');
+
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+// Persistent store of known PCs/printers
+// Map: agentId -> { agentId, hostname, device, online, connectedAt, lastSeen, lastScanAt, scanning, lastError, metrics }
+const printers = new Map();
+const agentSockets = new Map(); // agentId -> WebSocket
+const uiSockets = new Set();
+
+function loadState() {
+  try {
+    if (fs.existsSync(STATE_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+      if (Array.isArray(raw)) {
+        for (const item of raw) {
+          printers.set(item.agentId, {
+            ...item,
+            online: false,
+            scanning: false,
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[state] Error cargando estado previo:', err.message);
+  }
+}
+
+function saveState() {
+  try {
+    const list = Array.from(printers.values()).map((p) => ({
+      ...p,
+      online: false,
+      scanning: false,
+    }));
+    fs.writeFileSync(STATE_FILE, JSON.stringify(list, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[state] Error guardando estado:', err.message);
+  }
+}
+
+loadState();
+
+function getPrintersList() {
+  return Array.from(printers.values()).sort((a, b) => {
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    return (a.hostname || a.agentId).localeCompare(b.hostname || b.agentId);
+  });
+}
+
+function broadcastUI(payload) {
+  const msg = JSON.stringify(payload);
+  for (const ws of uiSockets) {
+    if (ws.readyState === 1) {
+      ws.send(msg);
+    }
+  }
+}
+
+function sendScanToAgent(agentId) {
+  const ws = agentSockets.get(agentId);
+  const record = printers.get(agentId);
+  if (!ws || ws.readyState !== 1 || !record) {
+    return { ok: false, error: 'Agente desconectado' };
+  }
+
+  record.scanning = true;
+  record.lastError = null;
+  broadcastUI({ type: 'state', printers: getPrintersList() });
+
+  ws.send(JSON.stringify({
+    type: 'scan',
+    requestId: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    requestedAt: new Date().toISOString(),
+  }));
+
+  return { ok: true };
+}
+
+const app = express();
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    uptime: process.uptime(),
+    onlineAgents: agentSockets.size,
+    totalKnown: printers.size,
+  });
+});
+
+app.get('/api/printers', (_req, res) => {
+  res.json({ printers: getPrintersList() });
+});
+
+app.post('/api/scan/:agentId', (req, res) => {
+  const { agentId } = req.params;
+  const result = sendScanToAgent(agentId);
+  if (!result.ok) {
+    return res.status(409).json(result);
+  }
+  return res.json({ ok: true, agentId });
+});
+
+app.post('/api/scan-all', (_req, res) => {
+  const triggered = [];
+  for (const [agentId] of agentSockets.entries()) {
+    const r = sendScanToAgent(agentId);
+    if (r.ok) triggered.push(agentId);
+  }
+  res.json({ ok: true, count: triggered.length, triggered });
+});
+
+app.delete('/api/printers/:agentId', (req, res) => {
+  const { agentId } = req.params;
+  if (agentSockets.has(agentId)) {
+    return res.status(409).json({ ok: false, error: 'No se puede eliminar un agente conectado' });
+  }
+  printers.delete(agentId);
+  saveState();
+  broadcastUI({ type: 'state', printers: getPrintersList() });
+  res.json({ ok: true });
+});
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', (request, socket, head) => {
+  const url = new URL(request.url, `http://${request.headers.host}`);
+  const pathname = url.pathname;
+
+  if (pathname === '/ws/agent') {
+    if (AGENT_TOKEN) {
+      const token = url.searchParams.get('token') || request.headers['x-agent-token'];
+      if (token !== AGENT_TOKEN) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+    }
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      handleAgentConnection(ws);
+    });
+  } else if (pathname === '/ws/ui') {
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      handleUIConnection(ws);
+    });
+  } else {
+    socket.destroy();
+  }
+});
+
+function handleUIConnection(ws) {
+  uiSockets.add(ws);
+  ws.send(JSON.stringify({ type: 'state', printers: getPrintersList() }));
+
+  ws.on('close', () => {
+    uiSockets.delete(ws);
+  });
+}
+
+function handleAgentConnection(ws) {
+  let currentAgentId = null;
+  ws.isAlive = true;
+
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
+
+  ws.on('message', (data) => {
+    let msg;
+    try {
+      msg = JSON.parse(data.toString());
+    } catch {
+      return;
+    }
+
+    const now = new Date().toISOString();
+
+    if (msg.type === 'register') {
+      const agentId = String(msg.agentId || msg.hostname || 'unknown').trim();
+      currentAgentId = agentId;
+
+      // Close previous socket for same agentId if any
+      const prev = agentSockets.get(agentId);
+      if (prev && prev !== ws) {
+        try { prev.terminate(); } catch {}
+      }
+      agentSockets.set(agentId, ws);
+
+      const existing = printers.get(agentId) || {};
+      printers.set(agentId, {
+        ...existing,
+        agentId,
+        hostname: msg.hostname || agentId,
+        device: msg.device || existing.device || 'USB001',
+        user: msg.user || existing.user || '',
+        online: true,
+        scanning: false,
+        connectedAt: now,
+        lastSeen: now,
+        lastError: null,
+      });
+
+      saveState();
+      broadcastUI({ type: 'state', printers: getPrintersList() });
+      ws.send(JSON.stringify({ type: 'registered', agentId, serverTime: now }));
+      console.log(`[agent] Conectado: ${agentId} (${msg.device || 'USB001'})`);
+      return;
+    }
+
+    if (!currentAgentId) return;
+    const record = printers.get(currentAgentId);
+    if (!record) return;
+    record.lastSeen = now;
+
+    if (msg.type === 'heartbeat') {
+      return;
+    }
+
+    if (msg.type === 'scan_result') {
+      record.scanning = false;
+      record.lastScanAt = now;
+      if (msg.ok) {
+        record.metrics = msg.metrics;
+        record.lastError = null;
+      } else {
+        record.lastError = msg.error || 'Error desconocido al consultar la impresora';
+      }
+      saveState();
+      broadcastUI({ type: 'state', printers: getPrintersList() });
+      console.log(`[scan] ${currentAgentId}: ${msg.ok ? 'OK' : 'ERROR - ' + record.lastError}`);
+    }
+  });
+
+  ws.on('close', () => {
+    if (currentAgentId && agentSockets.get(currentAgentId) === ws) {
+      agentSockets.delete(currentAgentId);
+      const record = printers.get(currentAgentId);
+      if (record) {
+        record.online = false;
+        record.scanning = false;
+        record.lastSeen = new Date().toISOString();
+      }
+      broadcastUI({ type: 'state', printers: getPrintersList() });
+      console.log(`[agent] Desconectado: ${currentAgentId}`);
+    }
+  });
+}
+
+// Keepalive ping every 30s to detect dead connections behind proxies
+const heartbeatInterval = setInterval(() => {
+  for (const [agentId, ws] of agentSockets.entries()) {
+    if (ws.isAlive === false) {
+      ws.terminate();
+      agentSockets.delete(agentId);
+      continue;
+    }
+    ws.isAlive = false;
+    try { ws.ping(); } catch {}
+  }
+}, 30000);
+
+wss.on('close', () => clearInterval(heartbeatInterval));
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Pantum Metrics Server escuchando en http://0.0.0.0:${PORT}`);
+});

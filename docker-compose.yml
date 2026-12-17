@@ -1,0 +1,17 @@
+services:
+  pantum-monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      - PORT=3000
+      - AGENT_TOKEN=${AGENT_TOKEN:-}
+      - DATA_DIR=/app/data
+    volumes:
+      - pantum_data:/app/data
+
+volumes:
+  pantum_data:

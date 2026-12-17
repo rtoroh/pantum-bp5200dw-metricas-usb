@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pantum BP5200DW — Monitor de Impresoras</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+        </div>
+        <div>
+          <h1>Pantum BP5200DW</h1>
+          <p class="subtitle">Monitor centralizado de métricas USB</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="wsStatus" class="conn-pill conn-offline">Desconectado</span>
+        <button id="scanAllBtn" class="btn btn-primary" disabled>
+          <span class="btn-icon" aria-hidden="true">↻</span>
+          Scan All
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" aria-label="Resumen general">
+      <div class="kpi-card">
+        <span class="kpi-label">PCs conectados</span>
+        <strong id="kpiOnline" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Equipos registrados</span>
+        <strong id="kpiTotal" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Páginas acumuladas</span>
+        <strong id="kpiPages" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Alertas de tóner (&le;20%)</span>
+        <strong id="kpiLowToner" class="kpi-value">0</strong>
+      </div>
+    </section>
+
+    <section id="printersGrid" class="printers-grid" aria-live="polite"></section>
+
+    <section id="emptyState" class="empty-state hidden">
+      <div class="empty-icon" aria-hidden="true">🖨️</div>
+      <h2>No hay equipos conectados aún</h2>
+      <p>Instala y ejecuta el agente de Windows (<code>agent/install-agent.ps1</code>) en los computadores con impresoras Pantum BP5200DW apuntando a este servidor.</p>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

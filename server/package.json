@@ -1,0 +1,13 @@
+{
+  "name": "pantum-bp5200dw-server",
+  "version": "1.0.0",
+  "description": "Central server and web dashboard for Pantum BP5200DW USB printer metrics agents",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

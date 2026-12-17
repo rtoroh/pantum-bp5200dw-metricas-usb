@@ -1,0 +1,9 @@
+node_modules
+server/node_modules
+server/data
+agent/config.json
+docs
+scripts
+agent
+.git
+.env

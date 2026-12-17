@@ -1,0 +1,9 @@
+{
+  "serverUrl": "wss://tu-dominio-coolify.com/ws/agent",
+  "token": "",
+  "agentId": "",
+  "device": "USB001",
+  "driverDir": "C:\\Windows\\System32\\systemmonitor\\bp5200",
+  "showTrayIcon": true,
+  "reconnectSeconds": 5
+}
