@@ -204,6 +204,7 @@ namespace PantumAgent
     internal static class Program
     {
         private const string TaskName = "PantumBP5200MetricsAgent";
+        private const string RunRegPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private static readonly string LogFile = Path.Combine(Path.GetTempPath(), "pantum_agent.log");
 
         private static void Log(string msg)
@@ -255,7 +256,7 @@ namespace PantumAgent
             return cfg;
         }
 
-        private static void InstallTask()
+        private static string EnsureStartupRegistered(bool launchInstalledCopy)
         {
             string targetDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PantumAgent");
             Directory.CreateDirectory(targetDir);
@@ -264,18 +265,73 @@ namespace PantumAgent
 
             if (!string.Equals(currentExe, targetExe, StringComparison.OrdinalIgnoreCase))
             {
-                File.Copy(currentExe, targetExe, true);
-                string localCfg = Path.Combine(Path.GetDirectoryName(currentExe), "agent.json");
-                if (File.Exists(localCfg))
-                    File.Copy(localCfg, Path.Combine(targetDir, "agent.json"), true);
+                try
+                {
+                    File.Copy(currentExe, targetExe, true);
+                    string localCfg = Path.Combine(Path.GetDirectoryName(currentExe), "agent.json");
+                    if (File.Exists(localCfg))
+                        File.Copy(localCfg, Path.Combine(targetDir, "agent.json"), true);
+                }
+                catch (Exception ex)
+                {
+                    Log("No se pudo copiar a LocalAppData (se usara ruta actual): " + ex.Message);
+                    targetExe = currentExe;
+                }
             }
 
-            RunSchtasks("/Create /F /SC ONLOGON /TN \"" + TaskName + "\" /TR \"\\\"" + targetExe + "\\\"\"");
-            RunSchtasks("/Run /TN \"" + TaskName + "\"");
+            // Registrar en Aplicaciones de arranque del usuario actual (no requiere administrador)
+            try
+            {
+                using (RegistryKey runKey = Registry.CurrentUser.OpenSubKey(RunRegPath, true))
+                {
+                    if (runKey != null)
+                        runKey.SetValue(TaskName, "\"" + targetExe + "\"");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("Error registrando en HKCU\\Run: " + ex.Message);
+            }
+
+            // Respaldo opcional en Programador de tareas
+            try
+            {
+                RunSchtasks("/Create /F /SC ONLOGON /TN \"" + TaskName + "\" /TR \"\\\"" + targetExe + "\\\"\"");
+            }
+            catch { }
+
+            if (launchInstalledCopy)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(targetExe) { UseShellExecute = false });
+                }
+                catch (Exception ex)
+                {
+                    Log("Error iniciando copia instalada: " + ex.Message);
+                }
+            }
+
+            return targetExe;
+        }
+
+        private static void InstallTask()
+        {
+            EnsureStartupRegistered(true);
         }
 
         private static void UninstallTask()
         {
+            try
+            {
+                using (RegistryKey runKey = Registry.CurrentUser.OpenSubKey(RunRegPath, true))
+                {
+                    if (runKey != null && runKey.GetValue(TaskName) != null)
+                        runKey.DeleteValue(TaskName, false);
+                }
+            }
+            catch { }
+
             RunSchtasks("/End /TN \"" + TaskName + "\"");
             RunSchtasks("/Delete /F /TN \"" + TaskName + "\"");
         }
@@ -314,6 +370,9 @@ namespace PantumAgent
             }
 
             AgentConfig cfg = LoadConfig(args);
+
+            // Asegurar que quede registrado en Aplicaciones de arranque automaticamente
+            EnsureStartupRegistered(false);
 
             bool createdNew;
             using (var mutex = new Mutex(true, "Global\\PantumBP5200MetricsAgent_" + cfg.agentId, out createdNew))
