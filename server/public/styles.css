@@ -56,15 +56,28 @@ body {
   gap: 12px;
 }
 
-.brand-icon {
-  width: 42px;
-  height: 42px;
+.brand-logos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  display: grid;
-  place-items: center;
-  border: 1px solid #dbeafe;
+}
+
+.brand-logo {
+  height: 32px;
+  width: auto;
+  max-width: 96px;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-logo-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--border-strong);
 }
 
 .brand h1 {
