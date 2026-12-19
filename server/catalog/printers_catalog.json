@@ -85,9 +85,9 @@
     "marca": "PANTUM",
     "modelo": "BP5200DW",
     "serial": "CV4JV0000M",
-    "consultorio": "",
-    "ips": "",
-    "installed": false
+    "consultorio": "FISIO TERAPIA",
+    "ips": "ARENA",
+    "installed": true
   },
   {
     "numero": 11,
@@ -229,18 +229,18 @@
     "marca": "PANTUM",
     "modelo": "BP5200DW",
     "serial": "CV4JV0000W",
-    "consultorio": "",
-    "ips": "",
-    "installed": false
+    "consultorio": "SIGNOS VITALES",
+    "ips": "ARENA",
+    "installed": true
   },
   {
     "numero": 27,
     "marca": "PANTUM",
     "modelo": "BP5200DW",
     "serial": "CV4JV0000G",
-    "consultorio": "",
-    "ips": "",
-    "installed": false
+    "consultorio": "CORDINACIÓN",
+    "ips": "ARENA",
+    "installed": true
   },
   {
     "numero": 28,
@@ -391,7 +391,7 @@
     "marca": "PANTUM",
     "modelo": "BP5200DW",
     "serial": "CV4JV00014",
-    "consultorio": "229",
+    "consultorio": "222",
     "ips": "ARENA",
     "installed": true
   },
@@ -454,7 +454,7 @@
     "marca": "PANTUM",
     "modelo": "BP5200DW",
     "serial": "CV4JV00028",
-    "consultorio": "222",
+    "consultorio": "229",
     "ips": "ARENA",
     "installed": true
   },
