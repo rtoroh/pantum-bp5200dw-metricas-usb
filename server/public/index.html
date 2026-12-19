@@ -25,6 +25,7 @@
 
       <div class="topbar-actions">
         <span id="wsStatus" class="conn-pill conn-offline">Desconectado</span>
+        <button id="infoBtn" class="icon-info-btn" type="button" title="Códigos de error y ayuda" aria-label="Códigos de error y ayuda">i</button>
         <button id="scanAllBtn" class="btn btn-primary" disabled>
           <span class="btn-icon" aria-hidden="true">↻</span>
           Scan All
@@ -59,6 +60,9 @@
       </button>
       <button id="tabPending" class="subnav-btn" type="button">
         Equipos por asociar al programa <span id="badgePending" class="subnav-count">0</span>
+      </button>
+      <button id="tabMaintenance" class="subnav-btn" type="button">
+        Predicción de mantenimiento <span id="badgeMaintenance" class="subnav-count">0</span>
       </button>
     </nav>
 
@@ -134,7 +138,87 @@
         <div id="unmatchedList" class="unmatched-list"></div>
       </details>
     </section>
+
+    <!-- Vista 3: Predicción de mantenimiento -->
+    <section id="viewMaintenance" class="view-section hidden" aria-live="polite">
+      <div class="maint-banner">
+        <div>
+          <strong>Base de cálculo de consumo y mantenimiento</strong>
+          <p>
+            Inicio de operación: <strong>17 de diciembre de 2026, 8:00 a. m.</strong> ·
+            Rendimiento nominal fabricante: <strong>Tóner 3.000 páginas</strong> · <strong>Tambor 30.000 páginas</strong>.
+            Las lecturas se guardan automáticamente en la base de datos del servidor (<code>/app/data/history.json</code>).
+          </p>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <table class="pending-table">
+          <thead>
+            <tr>
+              <th>Consultorio / Sede</th>
+              <th>Páginas</th>
+              <th>Ritmo diario</th>
+              <th>Tóner restante</th>
+              <th>Próx. mantenimiento tóner</th>
+              <th>Tambor restante</th>
+              <th>Próx. mantenimiento tambor</th>
+              <th>Lecturas BD</th>
+            </tr>
+          </thead>
+          <tbody id="maintenanceTableBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
+
+  <!-- Modal de información y códigos de error -->
+  <div id="infoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="infoModalTitle">Guía de errores y diagnóstico USB</h2>
+        <button id="closeInfoBtn" class="modal-close" type="button" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-callout">
+          <h3>¿Por qué aparece <code>32 (DeviceNotFound)</code>?</h3>
+          <p>Este error no significa que el PC esté apagado; el agente respondió desde el PC encendido, pero Windows no encontró la impresora en ese puerto USB. Las 3 causas más frecuentes son:</p>
+          <ol>
+            <li><strong>La impresora está apagada</strong> o sin energía eléctrica.</li>
+            <li><strong>El cable USB está desconectado o flojo</strong> (o la impresora está conectada por red/Wi-Fi en lugar de USB).</li>
+            <li>En ese PC todavía corre una <strong>versión anterior de <code>PantumAgent.exe</code></strong> que buscaba fijo <code>USB001</code> en vez de autodetectar el puerto real.</li>
+          </ol>
+        </div>
+
+        <h3>Códigos de error posibles (<code>libptcom.dll</code>)</h3>
+        <div class="table-card">
+          <table class="pending-table compact-table">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Nombre</th>
+                <th>Significado / acción recomendada</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>0</code></td><td>Success</td><td>Consulta completada correctamente.</td></tr>
+              <tr><td><code>3</code></td><td>NullPointer</td><td>Configuración de producto no cargada (revisar <code>product.cfg</code>).</td></tr>
+              <tr><td><code>8</code></td><td>InvalidDataSize</td><td>Tamaño de datos inválido en la respuesta USB.</td></tr>
+              <tr><td><code>9</code></td><td>InvalidStructSize</td><td>Tamaño de estructura incorrecto en la llamada nativa.</td></tr>
+              <tr><td><code>11</code></td><td>InvalidStatusType</td><td>Tipo de consulta no válido.</td></tr>
+              <tr><td><code>23</code></td><td>Timeout</td><td>La impresora no respondió a tiempo (reintentar o verificar cable USB).</td></tr>
+              <tr><td><code>30</code></td><td>SysCallFailed</td><td>Fallo en llamada del sistema/transporte USB (impresora ocupada, apagándose o puerto reiniciado).</td></tr>
+              <tr><td><code>32</code></td><td>DeviceNotFound</td><td>Impresora apagada, cable USB desconectado o puerto USB distinto.</td></tr>
+              <tr><td><code>33</code></td><td>DeviceOccupied</td><td>Dispositivo ocupado momentáneamente por otro proceso o impresión activa.</td></tr>
+              <tr><td><code>35</code></td><td>DeviceNotOpen</td><td>No se pudo abrir el puerto del dispositivo USB.</td></tr>
+              <tr><td><code>73</code></td><td>LoadModuleFailed</td><td>No se pudo cargar <code>module_2142.dll</code> (reinstalar Status Monitor de Pantum).</td></tr>
+              <tr><td><code>79</code></td><td>InitUsbFailed</td><td>Error al inicializar la capa USB de Windows.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="/app.js"></script>
 </body>

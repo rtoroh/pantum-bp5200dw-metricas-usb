@@ -9,7 +9,9 @@ const AGENT_TOKEN = process.env.AGENT_TOKEN || '';
 const UPSTREAM_URL = (process.env.UPSTREAM_URL || 'https://umkt75n6060z2tku210s9r4q.sirdseaflower.com').replace(/\/+$/, '');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'printers.json');
+const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
 const CATALOG_FILE = path.join(__dirname, 'catalog', 'printers_catalog.json');
+const OPERATION_START_ISO = process.env.OPERATION_START_ISO || '2026-12-17T08:00:00-05:00';
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -49,6 +51,91 @@ const scanTimers = new Map(); // agentId -> Timeout
 const uiSockets = new Set();
 const SCAN_TIMEOUT_MS = parseInt(process.env.SCAN_TIMEOUT_MS || '20000', 10);
 
+// Base de datos de historial de consumo por serial
+// Map: serial -> Array<{ timestamp, totalPages, tonerPct, drumPct, cartridgeNominal, drumNominal, agentId }>
+const consumptionHistory = new Map();
+
+function loadHistory() {
+  try {
+    if (fs.existsSync(HISTORY_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8'));
+      if (raw && typeof raw === 'object') {
+        for (const [serial, entries] of Object.entries(raw)) {
+          if (Array.isArray(entries)) consumptionHistory.set(serial, entries);
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[history] Error cargando historial:', err.message);
+  }
+}
+
+function saveHistory() {
+  try {
+    const obj = {};
+    for (const [serial, entries] of consumptionHistory.entries()) {
+      obj[serial] = entries;
+    }
+    fs.writeFileSync(HISTORY_FILE, JSON.stringify(obj, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[history] Error guardando historial:', err.message);
+  }
+}
+
+function calcTotalPages(sta) {
+  if (!sta) return 0;
+  return (
+    Number(sta.A4_letter_count || 0) +
+    Number(sta.legal_filio_count || 0) +
+    Number(sta.A5_count || 0) +
+    Number(sta.B5_exe_count || 0) +
+    Number(sta.B6_env_count || 0) +
+    Number(sta.other_count || 0)
+  );
+}
+
+function recordConsumptionSnapshot(p) {
+  const sta = p?.metrics?.static;
+  const dyn = p?.metrics?.dynamic;
+  const serial = String(sta?.serial_number || '').trim().toUpperCase();
+  if (!serial || !sta || !dyn) return;
+
+  const ts = p.lastScanAt || new Date().toISOString();
+  const totalPages = calcTotalPages(sta);
+  const tonerPct = Number(dyn.k_toner_remain ?? 100);
+  const drumPct = Number(dyn.durm_remain ?? 100);
+  const cartridgeNominal = Number(sta.Cartridge_TotilCount || 3000);
+  const drumNominal = Number(sta.DrumTotle_Count || 30000);
+
+  let list = consumptionHistory.get(serial);
+  if (!list) {
+    list = [];
+    consumptionHistory.set(serial, list);
+  }
+
+  const last = list[list.length - 1];
+  if (last && last.timestamp === ts) return;
+  if (last && last.totalPages === totalPages && last.tonerPct === tonerPct && last.drumPct === drumPct) {
+    return;
+  }
+
+  list.push({
+    timestamp: ts,
+    totalPages,
+    tonerPct,
+    drumPct,
+    cartridgeNominal,
+    drumNominal,
+    agentId: p.agentId || '',
+  });
+
+  // Mantener hasta 500 lecturas por impresora
+  if (list.length > 500) list.splice(0, list.length - 500);
+  saveHistory();
+}
+
+loadHistory();
+
 function loadState() {
   try {
     if (fs.existsSync(STATE_FILE)) {
@@ -86,10 +173,12 @@ loadState();
 function enrichPrinter(p) {
   const serial = String(p?.metrics?.static?.serial_number || '').trim().toUpperCase();
   const cat = serial ? (catalogBySerial.get(serial) || null) : null;
+  const historyList = serial ? (consumptionHistory.get(serial) || []) : [];
   return {
     ...p,
     serial: serial || null,
     catalog: cat,
+    historyCount: historyList.length,
   };
 }
 
@@ -116,6 +205,7 @@ function getStatePayload() {
     type: 'state',
     printers: getPrintersList(),
     catalog,
+    operationStart: OPERATION_START_ISO,
   };
 }
 
@@ -189,6 +279,14 @@ app.get('/api/printers', (_req, res) => {
 
 app.get('/api/catalog', (_req, res) => {
   res.json({ catalog });
+});
+
+app.get('/api/history', (_req, res) => {
+  const obj = {};
+  for (const [serial, entries] of consumptionHistory.entries()) {
+    obj[serial] = entries;
+  }
+  res.json({ operationStart: OPERATION_START_ISO, history: obj });
 });
 
 app.post('/api/scan/:agentId', async (req, res) => {
@@ -361,6 +459,7 @@ function handleAgentConnection(ws) {
       if (msg.ok) {
         record.metrics = msg.metrics;
         record.lastError = null;
+        recordConsumptionSnapshot(record);
       } else {
         record.lastError = msg.error || 'Error desconocido al consultar la impresora';
       }
@@ -419,7 +518,10 @@ function startUpstreamBridge() {
         if (msg.type === 'state' && Array.isArray(msg.printers)) {
           upstreamPrinters.clear();
           for (const p of msg.printers) {
-            if (p && p.agentId) upstreamPrinters.set(p.agentId, p);
+            if (p && p.agentId) {
+              upstreamPrinters.set(p.agentId, p);
+              recordConsumptionSnapshot(p);
+            }
           }
           broadcastUI(getStatePayload());
         }

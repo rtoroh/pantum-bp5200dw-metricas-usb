@@ -8,11 +8,19 @@ const kpiLowToner = document.getElementById('kpiLowToner');
 
 const tabRegistered = document.getElementById('tabRegistered');
 const tabPending = document.getElementById('tabPending');
+const tabMaintenance = document.getElementById('tabMaintenance');
 const badgeRegistered = document.getElementById('badgeRegistered');
 const badgePending = document.getElementById('badgePending');
+const badgeMaintenance = document.getElementById('badgeMaintenance');
 
 const viewRegistered = document.getElementById('viewRegistered');
 const viewPending = document.getElementById('viewPending');
+const viewMaintenance = document.getElementById('viewMaintenance');
+const maintenanceTableBody = document.getElementById('maintenanceTableBody');
+
+const infoBtn = document.getElementById('infoBtn');
+const infoModal = document.getElementById('infoModal');
+const closeInfoBtn = document.getElementById('closeInfoBtn');
 
 const arenaGrid = document.getElementById('arenaGrid');
 const novalitoGrid = document.getElementById('novalitoGrid');
@@ -29,6 +37,7 @@ const unmatchedList = document.getElementById('unmatchedList');
 
 let printersState = [];
 let catalogState = [];
+let operationStartIso = '2026-12-17T08:00:00-05:00';
 let activeTab = 'registered';
 let pendingFilter = 'INSTALLED';
 let pendingQuery = '';
@@ -273,6 +282,7 @@ function render() {
 
   badgeRegistered.textContent = registeredPrinters.length;
   badgePending.textContent = pendingInstalled.length;
+  badgeMaintenance.textContent = registeredPrinters.length;
 
   arenaCount.textContent = `${arenaPrinters.length} / ${totalArenaCatalog || 46} registradas`;
   novalitoCount.textContent = `${novalitoPrinters.length} / ${totalNovalitoCatalog || 10} registradas`;
@@ -344,19 +354,112 @@ function render() {
   } else {
     unmatchedBlock.classList.add('hidden');
   }
+
+  // Render tabla de predicción de mantenimiento
+  renderMaintenance(registeredPrinters);
+}
+
+function formatShortDate(dateObj) {
+  return dateObj.toLocaleDateString('es-ES', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function renderMaintenance(registeredPrinters) {
+  const startMs = new Date(operationStartIso).getTime();
+  const nowMs = Date.now();
+  const elapsedDays = Math.max((nowMs - startMs) / (1000 * 60 * 60 * 24), 0.25);
+
+  const items = registeredPrinters.map((p) => {
+    const sta = p.metrics?.static;
+    const dyn = p.metrics?.dynamic;
+    const pages = calcTotalPages(sta);
+    const tonerPct = dyn ? Number(dyn.k_toner_remain ?? 100) : 100;
+    const drumPct = dyn ? Number(dyn.durm_remain ?? 100) : 100;
+    const cartNom = Number(sta?.Cartridge_TotilCount || 3000);
+    const drumNom = Number(sta?.DrumTotle_Count || 30000);
+
+    const pagesPerDay = pages / elapsedDays;
+    const tonerRemPages = Math.min(Math.round(cartNom * (tonerPct / 100)), Math.max(0, cartNom - pages));
+    const drumRemPages = Math.min(Math.round(drumNom * (drumPct / 100)), Math.max(0, drumNom - pages));
+
+    const tonerDaysLeft = pagesPerDay > 0 ? Math.ceil(tonerRemPages / pagesPerDay) : null;
+    const drumDaysLeft = pagesPerDay > 0 ? Math.ceil(drumRemPages / pagesPerDay) : null;
+
+    return {
+      p,
+      pages,
+      pagesPerDay,
+      tonerPct,
+      drumPct,
+      tonerDaysLeft,
+      drumDaysLeft,
+      tonerDate: tonerDaysLeft !== null ? new Date(nowMs + tonerDaysLeft * 86400000) : null,
+      drumDate: drumDaysLeft !== null ? new Date(nowMs + drumDaysLeft * 86400000) : null,
+    };
+  }).sort((a, b) => {
+    const da = a.tonerDaysLeft === null ? 999999 : a.tonerDaysLeft;
+    const db = b.tonerDaysLeft === null ? 999999 : b.tonerDaysLeft;
+    return da - db;
+  });
+
+  if (items.length === 0) {
+    maintenanceTableBody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px;">No hay impresoras registradas con lecturas todavía.</td></tr>`;
+    return;
+  }
+
+  maintenanceTableBody.innerHTML = items.map((it) => {
+    const title = formatConsultorio(it.p.catalog?.consultorio || it.p.hostname);
+    const ips = it.p.catalog?.ips || '—';
+    const serial = it.p.serial || '—';
+
+    const tonerPred = it.tonerDate
+      ? `<span class="maint-date">${escapeHtml(formatShortDate(it.tonerDate))}</span><span class="maint-sub">en ~${it.tonerDaysLeft.toLocaleString('es-ES')} días</span>`
+      : `<span class="maint-sub">Sin consumo aún</span>`;
+
+    const drumPred = it.drumDate
+      ? `<span class="maint-date">${escapeHtml(formatShortDate(it.drumDate))}</span><span class="maint-sub">en ~${it.drumDaysLeft.toLocaleString('es-ES')} días</span>`
+      : `<span class="maint-sub">Sin consumo aún</span>`;
+
+    return `
+      <tr>
+        <td>
+          <strong>${escapeHtml(title)}</strong>
+          <span class="maint-sub">${escapeHtml(ips)} · <code>${escapeHtml(serial)}</code></span>
+        </td>
+        <td><strong>${it.pages.toLocaleString('es-ES')}</strong></td>
+        <td>${it.pagesPerDay.toFixed(1)} págs/día</td>
+        <td><span class="badge ${it.tonerPct <= 20 ? 'badge-pending' : 'badge-online'}">${it.tonerPct}%</span></td>
+        <td>${tonerPred}</td>
+        <td><span class="badge ${it.drumPct <= 20 ? 'badge-pending' : 'badge-online'}">${it.drumPct}%</span></td>
+        <td>${drumPred}</td>
+        <td>${Number(it.p.historyCount || 0)}</td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function setTab(tab) {
   activeTab = tab;
-  const isReg = tab === 'registered';
-  tabRegistered.classList.toggle('active', isReg);
-  tabPending.classList.toggle('active', !isReg);
-  viewRegistered.classList.toggle('hidden', !isReg);
-  viewPending.classList.toggle('hidden', isReg);
+  tabRegistered.classList.toggle('active', tab === 'registered');
+  tabPending.classList.toggle('active', tab === 'pending');
+  tabMaintenance.classList.toggle('active', tab === 'maintenance');
+  viewRegistered.classList.toggle('hidden', tab !== 'registered');
+  viewPending.classList.toggle('hidden', tab !== 'pending');
+  viewMaintenance.classList.toggle('hidden', tab !== 'maintenance');
 }
 
 tabRegistered.addEventListener('click', () => setTab('registered'));
 tabPending.addEventListener('click', () => setTab('pending'));
+tabMaintenance.addEventListener('click', () => setTab('maintenance'));
+
+infoBtn.addEventListener('click', () => infoModal.classList.remove('hidden'));
+closeInfoBtn.addEventListener('click', () => infoModal.classList.add('hidden'));
+infoModal.addEventListener('click', (e) => {
+  if (e.target === infoModal) infoModal.classList.add('hidden');
+});
 
 filterPills.forEach((pill) => {
   pill.addEventListener('click', () => {
@@ -387,6 +490,7 @@ function connectWS() {
       if (msg.type === 'state') {
         if (Array.isArray(msg.printers)) printersState = msg.printers;
         if (Array.isArray(msg.catalog)) catalogState = msg.catalog;
+        if (msg.operationStart) operationStartIso = msg.operationStart;
         render();
       }
     } catch {}
