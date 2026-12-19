@@ -2,10 +2,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { WebSocketServer } = require('ws');
+const { WebSocket, WebSocketServer } = require('ws');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const AGENT_TOKEN = process.env.AGENT_TOKEN || '';
+const UPSTREAM_URL = (process.env.UPSTREAM_URL || 'https://umkt75n6060z2tku210s9r4q.sirdseaflower.com').replace(/\/+$/, '');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'printers.json');
 const CATALOG_FILE = path.join(__dirname, 'catalog', 'printers_catalog.json');
@@ -42,6 +43,7 @@ loadCatalog();
 // Persistent store of known PCs/printers
 // Map: agentId -> { agentId, hostname, device, online, connectedAt, lastSeen, lastScanAt, scanning, lastError, metrics }
 const printers = new Map();
+const upstreamPrinters = new Map(); // espejo en vivo desde main (UPSTREAM_URL)
 const agentSockets = new Map(); // agentId -> WebSocket
 const scanTimers = new Map(); // agentId -> Timeout
 const uiSockets = new Set();
@@ -92,7 +94,14 @@ function enrichPrinter(p) {
 }
 
 function getPrintersList() {
-  return Array.from(printers.values())
+  const merged = new Map();
+  for (const [id, p] of upstreamPrinters.entries()) {
+    merged.set(id, p);
+  }
+  for (const [id, p] of printers.entries()) {
+    merged.set(id, p);
+  }
+  return Array.from(merged.values())
     .map(enrichPrinter)
     .sort((a, b) => {
       if (a.online !== b.online) return a.online ? -1 : 1;
@@ -182,32 +191,67 @@ app.get('/api/catalog', (_req, res) => {
   res.json({ catalog });
 });
 
-app.post('/api/scan/:agentId', (req, res) => {
+app.post('/api/scan/:agentId', async (req, res) => {
   const { agentId } = req.params;
-  const result = sendScanToAgent(agentId);
-  if (!result.ok) {
-    return res.status(409).json(result);
+  if (agentSockets.has(agentId)) {
+    const result = sendScanToAgent(agentId);
+    if (!result.ok) return res.status(409).json(result);
+    return res.json({ ok: true, agentId });
   }
-  return res.json({ ok: true, agentId });
+  if (UPSTREAM_URL && upstreamPrinters.has(agentId)) {
+    try {
+      const r = await fetch(`${UPSTREAM_URL}/api/scan/${encodeURIComponent(agentId)}`, { method: 'POST' });
+      const data = await r.json().catch(() => ({ ok: r.ok }));
+      return res.status(r.status).json(data);
+    } catch (err) {
+      return res.status(502).json({ ok: false, error: `Error puente upstream: ${err.message}` });
+    }
+  }
+  return res.status(409).json({ ok: false, error: 'Agente desconectado' });
 });
 
-app.post('/api/scan-all', (_req, res) => {
+app.post('/api/scan-all', async (_req, res) => {
   const triggered = [];
   for (const [agentId] of agentSockets.entries()) {
     const r = sendScanToAgent(agentId);
     if (r.ok) triggered.push(agentId);
   }
+  if (UPSTREAM_URL) {
+    try {
+      const r = await fetch(`${UPSTREAM_URL}/api/scan-all`, { method: 'POST' });
+      const data = await r.json().catch(() => ({}));
+      if (Array.isArray(data.triggered)) {
+        for (const id of data.triggered) {
+          if (!triggered.includes(id)) triggered.push(id);
+        }
+      }
+    } catch (err) {
+      console.error('[bridge] Error reenviando scan-all:', err.message);
+    }
+  }
   res.json({ ok: true, count: triggered.length, triggered });
 });
 
-app.delete('/api/printers/:agentId', (req, res) => {
+app.delete('/api/printers/:agentId', async (req, res) => {
   const { agentId } = req.params;
   if (agentSockets.has(agentId)) {
     return res.status(409).json({ ok: false, error: 'No se puede eliminar un agente conectado' });
   }
-  printers.delete(agentId);
-  saveState();
-  broadcastUI(getStatePayload());
+  if (printers.has(agentId)) {
+    printers.delete(agentId);
+    saveState();
+    broadcastUI(getStatePayload());
+    return res.json({ ok: true });
+  }
+  if (UPSTREAM_URL && upstreamPrinters.has(agentId)) {
+    try {
+      const r = await fetch(`${UPSTREAM_URL}/api/printers/${encodeURIComponent(agentId)}`, { method: 'DELETE' });
+      const data = await r.json().catch(() => ({ ok: r.ok }));
+      return res.status(r.status).json(data);
+    } catch (err) {
+      return res.status(502).json({ ok: false, error: `Error puente upstream: ${err.message}` });
+    }
+  }
   res.json({ ok: true });
 });
 
@@ -357,6 +401,45 @@ const heartbeatInterval = setInterval(() => {
 
 wss.on('close', () => clearInterval(heartbeatInterval));
 
+function startUpstreamBridge() {
+  if (!UPSTREAM_URL) return;
+  const wsUrl = UPSTREAM_URL.replace(/^http/i, 'ws') + '/ws/ui';
+  console.log(`[bridge] Conectando espejo en vivo con ${wsUrl}`);
+
+  const connect = () => {
+    const uws = new WebSocket(wsUrl);
+
+    uws.on('open', () => {
+      console.log('[bridge] Puente conectado a main.');
+    });
+
+    uws.on('message', (data) => {
+      try {
+        const msg = JSON.parse(data.toString());
+        if (msg.type === 'state' && Array.isArray(msg.printers)) {
+          upstreamPrinters.clear();
+          for (const p of msg.printers) {
+            if (p && p.agentId) upstreamPrinters.set(p.agentId, p);
+          }
+          broadcastUI(getStatePayload());
+        }
+      } catch {}
+    });
+
+    uws.on('close', () => {
+      console.log('[bridge] Puente desconectado, reintentando en 5s...');
+      setTimeout(connect, 5000);
+    });
+
+    uws.on('error', (err) => {
+      console.error('[bridge] Error:', err.message);
+    });
+  };
+
+  connect();
+}
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Pantum Metrics Server escuchando en http://0.0.0.0:${PORT}`);
+  startUpstreamBridge();
 });
