@@ -257,6 +257,7 @@ function handleAgentConnection(ws) {
   });
 
   ws.on('message', (data) => {
+    ws.isAlive = true;
     let msg;
     try {
       msg = JSON.parse(data.toString());
@@ -342,7 +343,7 @@ function handleAgentConnection(ws) {
   });
 }
 
-// Keepalive ping every 30s to detect dead connections behind proxies
+// Keepalive check every 60s (agents send JSON heartbeat every 25s)
 const heartbeatInterval = setInterval(() => {
   for (const [agentId, ws] of agentSockets.entries()) {
     if (ws.isAlive === false) {
@@ -353,7 +354,7 @@ const heartbeatInterval = setInterval(() => {
     ws.isAlive = false;
     try { ws.ping(); } catch {}
   }
-}, 30000);
+}, 60000);
 
 wss.on('close', () => clearInterval(heartbeatInterval));
 
