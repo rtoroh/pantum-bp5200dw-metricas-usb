@@ -6,29 +6,7 @@ echo   Instalando Pantum BP5200DW Agent (sin .exe, modo oculto)
 echo ============================================================
 echo.
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$self = '%~f0';" ^
-  "$raw = [System.IO.File]::ReadAllText($self, [System.Text.Encoding]::UTF8);" ^
-  "$marker = '#===PANTUM_PS1_START===';" ^
-  "$idx = $raw.LastIndexOf($marker);" ^
-  "if ($idx -lt 0) { throw 'No se encontro el bloque PowerShell embebido.' };" ^
-  "$psCode = $raw.Substring($idx + $marker.Length).TrimStart();" ^
-  "$dir = Join-Path $env:LOCALAPPDATA 'PantumAgent';" ^
-  "New-Item -ItemType Directory -Path $dir -Force | Out-Null;" ^
-  "$psPath = Join-Path $dir 'Pantum-Agent.ps1';" ^
-  "$vbsPath = Join-Path $dir 'launch-hidden.vbs';" ^
-  "[System.IO.File]::WriteAllText($psPath, $psCode, [System.Text.Encoding]::UTF8);" ^
-  "$vbs = 'Set sh = CreateObject(\"WScript.Shell\")' + [Environment]::NewLine + 'sh.Run \"powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"\"' + $psPath + '\"\"\", 0, False';" ^
-  "[System.IO.File]::WriteAllText($vbsPath, $vbs, [System.Text.Encoding]::ASCII);" ^
-  "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*Pantum-Agent.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue };" ^
-  "Get-Process PantumAgent -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue;" ^
-  "$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run';" ^
-  "$cmd = 'wscript.exe \"' + $vbsPath + '\"';" ^
-  "Set-ItemProperty -Path $runKey -Name 'PantumBP5200MetricsAgent' -Value $cmd;" ^
-  "Start-Process -FilePath 'wscript.exe' -ArgumentList ('\"' + $vbsPath + '\"');" ^
-  "Write-Host 'Instalado correctamente en:' $dir;" ^
-  "Write-Host 'Registrado en Aplicaciones de arranque: PantumBP5200MetricsAgent';" ^
-  "Write-Host 'El agente ya esta corriendo en segundo plano.'"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$q=[char]34; $raw=[IO.File]::ReadAllText('%~f0',[Text.Encoding]::UTF8); $m='#===PANTUM_PS1_START==='; $i=$raw.LastIndexOf($m); if($i -lt 0){throw 'Bloque PS1 no encontrado'}; $ps=$raw.Substring($i+$m.Length).TrimStart(); $d=Join-Path $env:LOCALAPPDATA 'PantumAgent'; New-Item -ItemType Directory -Path $d -Force | Out-Null; $p=Join-Path $d 'Pantum-Agent.ps1'; $v=Join-Path $d 'launch-hidden.vbs'; [IO.File]::WriteAllText($p,$ps,[Text.Encoding]::UTF8); $vbs='Set sh = CreateObject('+$q+'WScript.Shell'+$q+')'+[Environment]::NewLine+'sh.Run '+$q+'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File '+$q+$q+$p+$q+$q+$q+', 0, False'; [IO.File]::WriteAllText($v,$vbs,[Text.Encoding]::ASCII); Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'powershell.exe' -and $_.ProcessId -ne $PID -and $_.CommandLine -like '*Pantum-Agent.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Get-Process PantumAgent -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'PantumBP5200MetricsAgent' -Value ('wscript.exe '+$q+$v+$q); Start-Process -FilePath 'wscript.exe' -ArgumentList ($q+$v+$q); Write-Host ('Instalado en: '+$d); Write-Host 'Registrado en Aplicaciones de arranque: PantumBP5200MetricsAgent'; Write-Host 'Agente iniciado en segundo plano.'"
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
