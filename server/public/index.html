@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pantum BP5200DW — Monitor de Impresoras</title>
+  <title>Pantum BP5200DW — Centro Médico IRC Valledupar</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -18,8 +18,8 @@
           </svg>
         </div>
         <div>
-          <h1>Pantum BP5200DW</h1>
-          <p class="subtitle">Monitor centralizado de métricas USB</p>
+          <h1>Pantum BP5200DW · Centro Médico IRC</h1>
+          <p class="subtitle">Monitor de impresoras por sede · Valledupar, Cesar</p>
         </div>
       </div>
 
@@ -36,12 +36,12 @@
   <main class="container">
     <section class="kpi-grid" aria-label="Resumen general">
       <div class="kpi-card">
-        <span class="kpi-label">PCs conectados</span>
-        <strong id="kpiOnline" class="kpi-value">0</strong>
+        <span class="kpi-label">Asociadas al programa</span>
+        <strong id="kpiRegistered" class="kpi-value">0 / 56</strong>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Equipos registrados</span>
-        <strong id="kpiTotal" class="kpi-value">0</strong>
+        <span class="kpi-label">PCs en línea</span>
+        <strong id="kpiOnline" class="kpi-value">0</strong>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Páginas acumuladas</span>
@@ -53,12 +53,86 @@
       </div>
     </section>
 
-    <section id="printersGrid" class="printers-grid" aria-live="polite"></section>
+    <nav class="subnav" aria-label="Vistas">
+      <button id="tabRegistered" class="subnav-btn active" type="button">
+        Impresoras registradas <span id="badgeRegistered" class="subnav-count">0</span>
+      </button>
+      <button id="tabPending" class="subnav-btn" type="button">
+        Equipos por asociar al programa <span id="badgePending" class="subnav-count">0</span>
+      </button>
+    </nav>
 
-    <section id="emptyState" class="empty-state hidden">
-      <div class="empty-icon" aria-hidden="true">🖨️</div>
-      <h2>No hay equipos conectados aún</h2>
-      <p>Instala y ejecuta el agente de Windows (<code>agent/install-agent.ps1</code>) en los computadores con impresoras Pantum BP5200DW apuntando a este servidor.</p>
+    <!-- Vista 1: Impresoras registradas agrupadas por sede -->
+    <section id="viewRegistered" class="view-section" aria-live="polite">
+      <details id="blockArena" class="ips-block" open>
+        <summary class="ips-summary">
+          <div class="ips-title-wrap">
+            <span class="ips-chevron" aria-hidden="true">▾</span>
+            <div>
+              <h2>ARENA</h2>
+              <p>Centro Médico IRC Sede Arena · Valledupar, Cesar</p>
+            </div>
+          </div>
+          <div class="ips-meta">
+            <span id="arenaCount" class="ips-pill">0 / 46 registradas</span>
+          </div>
+        </summary>
+        <div id="arenaGrid" class="printers-grid"></div>
+      </details>
+
+      <details id="blockNovalito" class="ips-block" open>
+        <summary class="ips-summary">
+          <div class="ips-title-wrap">
+            <span class="ips-chevron" aria-hidden="true">▾</span>
+            <div>
+              <h2>Novalito</h2>
+              <p>Centro Médico IRC Barrio Novalito · Valledupar, Cesar</p>
+            </div>
+          </div>
+          <div class="ips-meta">
+            <span id="novalitoCount" class="ips-pill">0 / 10 registradas</span>
+          </div>
+        </summary>
+        <div id="novalitoGrid" class="printers-grid"></div>
+      </details>
+    </section>
+
+    <!-- Vista 2: Submenú Equipos por asociar al programa -->
+    <section id="viewPending" class="view-section hidden" aria-live="polite">
+      <div class="pending-toolbar">
+        <div class="filter-pills" role="group" aria-label="Filtrar por sede">
+          <button class="filter-pill active" data-filter="INSTALLED" type="button">Instaladas sin programa</button>
+          <button class="filter-pill" data-filter="ARENA" type="button">ARENA</button>
+          <button class="filter-pill" data-filter="NOVALITO" type="button">Novalito</button>
+          <button class="filter-pill" data-filter="UNINSTALLED" type="button">Sin instalar en bodega</button>
+        </div>
+        <input id="pendingSearch" class="search-input" type="search" placeholder="Buscar por serial o consultorio..." />
+      </div>
+
+      <div class="table-card">
+        <table class="pending-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Serial</th>
+              <th>Consultorio</th>
+              <th>Centro IPS</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="pendingTableBody"></tbody>
+        </table>
+      </div>
+
+      <details id="unmatchedBlock" class="unmatched-block hidden">
+        <summary>
+          Equipos conectados sin serial en inventario (<span id="unmatchedCount">0</span>)
+        </summary>
+        <p class="unmatched-note">
+          Estos PCs se conectaron al servidor pero no reportan un serial presente en el Excel (por ejemplo, equipos de prueba como <code>JOHN-PC</code> o impresora desconectada).
+        </p>
+        <div id="unmatchedList" class="unmatched-list"></div>
+      </details>
     </section>
   </main>
 

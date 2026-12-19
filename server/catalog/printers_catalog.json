@@ -1,0 +1,614 @@
+[
+  {
+    "numero": 1,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001E",
+    "consultorio": "208",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 2,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001Q",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 3,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00022",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 4,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001H",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 5,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00017",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 6,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001D",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 7,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00021",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 8,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001S",
+    "consultorio": "RECEPCIÓN",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 9,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001M",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 10,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000M",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 11,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00027",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 12,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002D",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 13,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001F",
+    "consultorio": "204",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 14,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000P",
+    "consultorio": "209",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 15,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001J",
+    "consultorio": "203",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 16,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00007",
+    "consultorio": "205",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 17,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00003",
+    "consultorio": "208",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 18,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002E",
+    "consultorio": "210",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 19,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001P",
+    "consultorio": "202",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 20,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00004",
+    "consultorio": "207",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 21,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00024",
+    "consultorio": "101",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 22,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002T",
+    "consultorio": "SIAU",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 23,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001W",
+    "consultorio": "VACUNACIÓN",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 24,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00030",
+    "consultorio": "201",
+    "ips": "NOVALITO",
+    "installed": true
+  },
+  {
+    "numero": 25,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00011",
+    "consultorio": "241",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 26,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000W",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 27,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000G",
+    "consultorio": "",
+    "ips": "",
+    "installed": false
+  },
+  {
+    "numero": 28,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000A",
+    "consultorio": "ODONTOLOGIA",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 29,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000L",
+    "consultorio": "240",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 30,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00013",
+    "consultorio": "239",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 31,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00018",
+    "consultorio": "238",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 32,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00010",
+    "consultorio": "237",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 33,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000H",
+    "consultorio": "236",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 34,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000V",
+    "consultorio": "235",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 35,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002A",
+    "consultorio": "234",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 36,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002G",
+    "consultorio": "217",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 37,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001G",
+    "consultorio": "218",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 38,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000B",
+    "consultorio": "219",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 39,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002B",
+    "consultorio": "220",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 40,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000X",
+    "consultorio": "223",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 41,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000Y",
+    "consultorio": "232",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 42,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00031",
+    "consultorio": "231",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 43,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002Y",
+    "consultorio": "230",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 44,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00014",
+    "consultorio": "229",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 45,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001X",
+    "consultorio": "228",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 46,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00016",
+    "consultorio": "227",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 47,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001U",
+    "consultorio": "226",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 48,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000R",
+    "consultorio": "225",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 49,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00023",
+    "consultorio": "224",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 50,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00020",
+    "consultorio": "223",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 51,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00028",
+    "consultorio": "222",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 52,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000U",
+    "consultorio": "221",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 53,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000K",
+    "consultorio": "102",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 54,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002S",
+    "consultorio": "216",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 55,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00012",
+    "consultorio": "214",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 56,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00026",
+    "consultorio": "215",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 57,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002C",
+    "consultorio": "213",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 58,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV00015",
+    "consultorio": "201",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 59,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000Q",
+    "consultorio": "202",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 60,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002R",
+    "consultorio": "210",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 61,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000E",
+    "consultorio": "211",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 62,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002J",
+    "consultorio": "212",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 63,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001N",
+    "consultorio": "209",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 64,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001T",
+    "consultorio": "207",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 65,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002N",
+    "consultorio": "206",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 66,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0001B",
+    "consultorio": "205",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 67,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0002F",
+    "consultorio": "204",
+    "ips": "ARENA",
+    "installed": true
+  },
+  {
+    "numero": 68,
+    "marca": "PANTUM",
+    "modelo": "BP5200DW",
+    "serial": "CV4JV0000J",
+    "consultorio": "203",
+    "ips": "ARENA",
+    "installed": true
+  }
+]
