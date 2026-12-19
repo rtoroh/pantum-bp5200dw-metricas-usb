@@ -8,10 +8,36 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 const AGENT_TOKEN = process.env.AGENT_TOKEN || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'printers.json');
+const CATALOG_FILE = path.join(__dirname, 'catalog', 'printers_catalog.json');
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
+
+let catalog = [];
+const catalogBySerial = new Map();
+
+function loadCatalog() {
+  try {
+    if (fs.existsSync(CATALOG_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'));
+      if (Array.isArray(raw)) {
+        catalog = raw;
+        catalogBySerial.clear();
+        for (const item of catalog) {
+          if (item.serial) {
+            catalogBySerial.set(String(item.serial).trim().toUpperCase(), item);
+          }
+        }
+        console.log(`[catalog] Cargadas ${catalog.length} impresoras del inventario.`);
+      }
+    }
+  } catch (err) {
+    console.error('[catalog] Error cargando catálogo:', err.message);
+  }
+}
+
+loadCatalog();
 
 // Persistent store of known PCs/printers
 // Map: agentId -> { agentId, hostname, device, online, connectedAt, lastSeen, lastScanAt, scanning, lastError, metrics }
@@ -55,11 +81,33 @@ function saveState() {
 
 loadState();
 
+function enrichPrinter(p) {
+  const serial = String(p?.metrics?.static?.serial_number || '').trim().toUpperCase();
+  const cat = serial ? (catalogBySerial.get(serial) || null) : null;
+  return {
+    ...p,
+    serial: serial || null,
+    catalog: cat,
+  };
+}
+
 function getPrintersList() {
-  return Array.from(printers.values()).sort((a, b) => {
-    if (a.online !== b.online) return a.online ? -1 : 1;
-    return (a.hostname || a.agentId).localeCompare(b.hostname || b.agentId);
-  });
+  return Array.from(printers.values())
+    .map(enrichPrinter)
+    .sort((a, b) => {
+      if (a.online !== b.online) return a.online ? -1 : 1;
+      const ca = a.catalog?.consultorio || a.hostname || a.agentId;
+      const cb = b.catalog?.consultorio || b.hostname || b.agentId;
+      return String(ca).localeCompare(String(cb), 'es', { numeric: true });
+    });
+}
+
+function getStatePayload() {
+  return {
+    type: 'state',
+    printers: getPrintersList(),
+    catalog,
+  };
 }
 
 function broadcastUI(payload) {
@@ -89,7 +137,7 @@ function sendScanToAgent(agentId) {
   clearScanTimer(agentId);
   record.scanning = true;
   record.lastError = null;
-  broadcastUI({ type: 'state', printers: getPrintersList() });
+  broadcastUI(getStatePayload());
 
   const requestId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   ws.send(JSON.stringify({
@@ -104,7 +152,7 @@ function sendScanToAgent(agentId) {
     if (rec && rec.scanning) {
       rec.scanning = false;
       rec.lastError = `Tiempo de espera agotado (${Math.round(SCAN_TIMEOUT_MS / 1000)}s) sin respuesta del agente`;
-      broadcastUI({ type: 'state', printers: getPrintersList() });
+      broadcastUI(getStatePayload());
       console.log(`[scan] ${agentId}: TIMEOUT`);
     }
   }, SCAN_TIMEOUT_MS);
@@ -127,7 +175,11 @@ app.get('/health', (_req, res) => {
 });
 
 app.get('/api/printers', (_req, res) => {
-  res.json({ printers: getPrintersList() });
+  res.json({ printers: getPrintersList(), catalog });
+});
+
+app.get('/api/catalog', (_req, res) => {
+  res.json({ catalog });
 });
 
 app.post('/api/scan/:agentId', (req, res) => {
@@ -155,7 +207,7 @@ app.delete('/api/printers/:agentId', (req, res) => {
   }
   printers.delete(agentId);
   saveState();
-  broadcastUI({ type: 'state', printers: getPrintersList() });
+  broadcastUI(getStatePayload());
   res.json({ ok: true });
 });
 
@@ -189,7 +241,7 @@ server.on('upgrade', (request, socket, head) => {
 
 function handleUIConnection(ws) {
   uiSockets.add(ws);
-  ws.send(JSON.stringify({ type: 'state', printers: getPrintersList() }));
+  ws.send(JSON.stringify(getStatePayload()));
 
   ws.on('close', () => {
     uiSockets.delete(ws);
@@ -240,7 +292,7 @@ function handleAgentConnection(ws) {
       });
 
       saveState();
-      broadcastUI({ type: 'state', printers: getPrintersList() });
+      broadcastUI(getStatePayload());
       ws.send(JSON.stringify({ type: 'registered', agentId, serverTime: now }));
       console.log(`[agent] Conectado: ${agentId} (${msg.device || 'USB001'})`);
       return;
@@ -269,7 +321,7 @@ function handleAgentConnection(ws) {
         record.lastError = msg.error || 'Error desconocido al consultar la impresora';
       }
       saveState();
-      broadcastUI({ type: 'state', printers: getPrintersList() });
+      broadcastUI(getStatePayload());
       console.log(`[scan] ${currentAgentId}: ${msg.ok ? 'OK' : 'ERROR - ' + record.lastError}`);
     }
   });
@@ -284,7 +336,7 @@ function handleAgentConnection(ws) {
         record.scanning = false;
         record.lastSeen = new Date().toISOString();
       }
-      broadcastUI({ type: 'state', printers: getPrintersList() });
+      broadcastUI(getStatePayload());
       console.log(`[agent] Desconectado: ${currentAgentId}`);
     }
   });
